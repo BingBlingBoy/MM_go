@@ -26,37 +26,175 @@ func NewRandomMatrix(size int) []int {
 	return mat
 }
 
-func BenchmarkBasicMatMult(b *testing.B) {
-	sizes := []int{10, 100, 1000}
+func runMatMultBenchmark(b *testing.B, fn func([]Matrix) (Matrix, error)) {
+	sizes := []int{64, 128, 256, 512}
 
 	for _, size := range sizes {
 		b.Run(fmt.Sprintf("Size-%d", size), func(b *testing.B) {
 			matrices := []Matrix{
-				{
-					rows: size,
-					cols: size,
-					data: NewRandomMatrix(size),
-				},
-				{
-					rows: size,
-					cols: size,
-					data: NewRandomMatrix(size),
-				},
+				{rows: size, cols: size, data: NewRandomMatrix(size)},
+				{rows: size, cols: size, data: NewRandomMatrix(size)},
 			}
 
-			var err error
+			var (
+				err   error
+				iters int
+			)
 			b.ReportAllocs()
 			b.ResetTimer()
 
 			for b.Loop() {
-				benchResult, err = BasicMultiplication(matrices)
+				iters++
+				benchResult, err = fn(matrices)
 				if err != nil {
 					b.Fatal(err)
 				}
 			}
 
-			msPerOp := float64(b.Elapsed().Nanoseconds()) / 1e6 / float64(b.N)
+			msPerOp := float64(b.Elapsed().Nanoseconds()) / 1e6 / float64(iters)
 			b.ReportMetric(msPerOp, "ms/op")
+		})
+	}
+}
+
+func BenchmarkBasicMatMult(b *testing.B) {
+	runMatMultBenchmark(b, BasicMultiplication)
+}
+
+func BenchmarkStrassenMatMult(b *testing.B) {
+	runMatMultBenchmark(b, StrassensAlgorithm)
+}
+
+func TestStrassensAlgorithm(t *testing.T) {
+	tests := []struct {
+		name    string
+		a       Matrix
+		b       Matrix
+		want    Matrix
+		wantErr bool
+	}{
+		{
+			name: "2x2 base case",
+			a: Matrix{
+				rows: 2,
+				cols: 2,
+				data: []int{
+					8, 9,
+					6, 4,
+				},
+			},
+			b: Matrix{
+				rows: 2,
+				cols: 2,
+				data: []int{
+					2, 4,
+					3, 8,
+				},
+			},
+			want: Matrix{
+				rows: 2,
+				cols: 2,
+				data: []int{
+					43, 104,
+					24, 56,
+				},
+			},
+		},
+		{
+			name: "4x4 single recursive split",
+			a: Matrix{
+				rows: 4,
+				cols: 4,
+				data: []int{
+					1, 2, 3, 4,
+					5, 6, 7, 8,
+					9, 10, 11, 12,
+					13, 14, 15, 16,
+				},
+			},
+			b: Matrix{
+				rows: 4,
+				cols: 4,
+				data: []int{
+					2, 0, 1, 3,
+					1, 2, 0, 1,
+					0, 1, 2, 0,
+					3, 1, 0, 2,
+				},
+			},
+			want: Matrix{
+				rows: 4,
+				cols: 4,
+				data: []int{
+					16, 11, 7, 13,
+					40, 27, 19, 37,
+					64, 43, 31, 61,
+					88, 59, 43, 85,
+				},
+			},
+		},
+		{
+			name: "4x4 with negative numbers",
+			a: Matrix{
+				rows: 4,
+				cols: 4,
+				data: []int{
+					-1, 2, -3, 4,
+					5, -6, 7, -8,
+					-9, 10, -11, 12,
+					13, -14, 15, -16,
+				},
+			},
+			b: Matrix{
+				rows: 4,
+				cols: 4,
+				data: []int{
+					4, -3, 2, -1,
+					-8, 7, -6, 5,
+					12, -11, 10, -9,
+					-16, 15, -14, 13,
+				},
+			},
+			want: Matrix{
+				rows: 4,
+				cols: 4,
+				data: []int{
+					-120, 110, -100, 90,
+					280, -254, 228, -202,
+					-440, 398, -356, 314,
+					600, -542, 484, -426,
+				},
+			},
+		},
+		{
+			name:    "error on non-power-of-2 size",
+			a:       Matrix{rows: 3, cols: 3, data: make([]int, 9)},
+			b:       Matrix{rows: 3, cols: 3, data: make([]int, 9)},
+			wantErr: true,
+		},
+		{
+			name:    "error on non-square matrix",
+			a:       Matrix{rows: 2, cols: 4, data: make([]int, 8)},
+			b:       Matrix{rows: 4, cols: 2, data: make([]int, 8)},
+			wantErr: true,
+		},
+		{
+			name:    "error on size 1x1",
+			a:       Matrix{rows: 1, cols: 1, data: []int{5}},
+			b:       Matrix{rows: 1, cols: 1, data: []int{7}},
+			wantErr: true,
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := StrassensAlgorithm([]Matrix{tt.a, tt.b})
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("StrassensAlgorithm() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if !tt.wantErr && !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("StrassensAlgorithm() = %+v, want %+v", got, tt.want)
+			}
 		})
 	}
 }

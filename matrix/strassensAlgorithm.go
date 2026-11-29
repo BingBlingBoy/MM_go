@@ -80,13 +80,38 @@ func newMatrixView(size int) matrixView {
 	}
 }
 
+const threshold = 64
+
+func multiplyLeaf(viewA, viewB, viewC matrixView) {
+	n := viewA.size
+
+	for r := range n {
+		rowC := (viewC.rowOffset+r)*viewC.stride + viewC.colOffset
+		clear(viewC.data[rowC : rowC+n])
+	}
+
+	for i := range n {
+		rowA := (viewA.rowOffset+i)*viewA.stride + viewA.colOffset
+		rowC := (viewC.rowOffset+i)*viewC.stride + viewC.colOffset
+
+		for k := range n {
+			aVal := viewA.data[rowA+k]
+			rowB := (viewB.rowOffset+k)*viewB.stride + viewB.colOffset
+
+			for j := range n {
+				viewC.data[rowC+j] += aVal * viewB.data[rowB+j]
+			}
+		}
+	}
+}
+
 func strassenMultiply(viewA, viewB, viewC matrixView) {
-	if viewA.size == 2 {
-		process2x2Strassen(viewA, viewB, viewC)
+	if viewA.size <= threshold {
+		multiplyLeaf(viewA, viewB, viewC)
+		// process2x2Strassen(viewA, viewB, viewC)
 		return
 	}
 
-	// TODO: Recursive case
 	half := viewA.size / 2
 	atl, atr, abl, abr := viewA.splitQuadrants()
 	btl, btr, bbl, bbr := viewB.splitQuadrants()
@@ -148,31 +173,6 @@ func strassenMultiply(viewA, viewB, viewC matrixView) {
 	tempA.addViews(p1, p5)
 	tempB.addViews(p3, p7)
 	cbr.subViews(tempA, tempB)
-}
-
-func process2x2Strassen(viewA, viewB, viewC matrixView) {
-	a := viewA.at(0, 0)
-	b := viewA.at(0, 1)
-	c := viewA.at(1, 0)
-	d := viewA.at(1, 1)
-
-	e := viewB.at(0, 0)
-	f := viewB.at(0, 1)
-	g := viewB.at(1, 0)
-	h := viewB.at(1, 1)
-
-	p1 := a * (f - h)
-	p2 := (a + b) * h
-	p3 := (c + d) * e
-	p4 := d * (g - e)
-	p5 := (a + d) * (e + h)
-	p6 := (b - d) * (g + h)
-	p7 := (a - c) * (e + f)
-
-	viewC.set(0, 0, p5+p4-p2+p6)
-	viewC.set(0, 1, p1+p2)
-	viewC.set(1, 0, p3+p4)
-	viewC.set(1, 1, p1+p5-p3-p7)
 }
 
 func StrassensAlgorithm(matrices []Matrix) (Matrix, error) {
