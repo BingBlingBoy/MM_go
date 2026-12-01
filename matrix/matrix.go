@@ -27,6 +27,31 @@ func (m Matrix) Add(r, c, val int) {
 func (m Matrix) Rows() int { return m.rows }
 func (m Matrix) Cols() int { return m.cols }
 
+func Zero(r, c int) (Matrix, error) {
+	if r <= 0 || c <= 0 {
+		return Matrix{}, fmt.Errorf("invalid dimensions: %dx%d", r, c)
+	}
+
+	mat := Matrix{rows: r, cols: c, data: make([]int, r*c)}
+	return mat, nil
+}
+
+func CopySubMatrix(src, dst Matrix, r, c int) {
+	for i := range r {
+		for j := range c {
+			dst.data[i*dst.cols+j] = src.data[i*src.cols+j]
+		}
+	}
+}
+
+func ExtractMatrix(src, dst Matrix, r, c int) {
+	for i := range r {
+		for j := range c {
+			src.data[i*src.cols+j] = dst.data[i*dst.cols+j]
+		}
+	}
+}
+
 func ParseMatrix(rows []string, n, m int) (Matrix, error) {
 	if n <= 0 || m <= 0 {
 		return Matrix{}, fmt.Errorf("invalid dimensions: %dx%d", n, m)

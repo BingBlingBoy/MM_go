@@ -6,6 +6,14 @@ import (
 
 const threshold = 64
 
+func nextPowerOfTwo(x int) int {
+	p := 1
+	for p < x {
+		p *= 2
+	}
+	return p
+}
+
 func StrassensAlgorithm(matrices []Matrix) (Matrix, error) {
 	if len(matrices) != 2 {
 		return Matrix{}, fmt.Errorf("expected 2 matrices, got %d", len(matrices))
@@ -19,13 +27,41 @@ func StrassensAlgorithm(matrices []Matrix) (Matrix, error) {
 		return Matrix{}, fmt.Errorf("matrix size %d must be a power of 2 >= 2", a.rows)
 	}
 
+	// Padding
+
+	// Need a check if something is power of 2
+	m, k, n := a.rows, a.cols, b.cols
+	maxDim := max(m, k, n)
+	paddedSize := nextPowerOfTwo(maxDim)
+
+	aPad, err := Zero(paddedSize, paddedSize)
+	if err != nil {
+		return Matrix{}, fmt.Errorf("cannot make a zero matrix")
+	}
+
+	bPad, err := Zero(paddedSize, paddedSize)
+	if err != nil {
+		return Matrix{}, fmt.Errorf("cannot make a zero matrix")
+	}
+
+	CopySubMatrix(a, aPad, m, k)
+	CopySubMatrix(b, bPad, k, n)
+
+	outPad := Matrix{
+		rows: aPad.rows,
+		cols: bPad.cols,
+		data: make([]int, aPad.rows*bPad.cols),
+	}
+
+	strassenMultiply(aPad.asView(), bPad.asView(), outPad.asView())
+
 	out := Matrix{
 		rows: a.rows,
 		cols: b.cols,
 		data: make([]int, a.rows*b.cols),
 	}
 
-	strassenMultiply(a.asView(), b.asView(), out.asView())
+	ExtractMatrix(out, outPad, m, k)
 
 	return out, nil
 }
@@ -33,7 +69,6 @@ func StrassensAlgorithm(matrices []Matrix) (Matrix, error) {
 func strassenMultiply(viewA, viewB, viewC matrixView) {
 	if viewA.size <= threshold {
 		multiplyLeaf(viewA, viewB, viewC)
-		// process2x2Strassen(viewA, viewB, viewC)
 		return
 	}
 
