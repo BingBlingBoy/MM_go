@@ -14,6 +14,10 @@ func nextPowerOfTwo(x int) int {
 	return p
 }
 
+func isPowerOfTwo(n int) bool {
+	return n > 0 && (n&(n-1)) == 0
+}
+
 func StrassensAlgorithm(matrices []Matrix) (Matrix, error) {
 	if len(matrices) != 2 {
 		return Matrix{}, fmt.Errorf("expected 2 matrices, got %d", len(matrices))
@@ -28,34 +32,42 @@ func StrassensAlgorithm(matrices []Matrix) (Matrix, error) {
 	}
 
 	// Padding
-
 	// Need a check if something is power of 2
 	m, k, n := a.rows, a.cols, b.cols
+	out, err := Zero(m, n)
+	if err != nil {
+		return Matrix{}, err
+	}
+
+	// If matrices are already a power of 2
+	if m == k && k == n && m >= 2 && isPowerOfTwo(m) {
+		strassenMultiply(a.asView(), b.asView(), out.asView())
+		return out, nil
+	}
+
 	maxDim := max(m, k, n)
-	paddedSize := nextPowerOfTwo(maxDim)
+	paddedSize := max(2, nextPowerOfTwo(maxDim))
 
 	aPad, err := Zero(paddedSize, paddedSize)
 	if err != nil {
-		return Matrix{}, fmt.Errorf("cannot make a zero matrix")
+		return Matrix{}, err
 	}
 
 	bPad, err := Zero(paddedSize, paddedSize)
 	if err != nil {
-		return Matrix{}, fmt.Errorf("cannot make a zero matrix")
+		return Matrix{}, err
+	}
+	outPad, err := Zero(paddedSize, paddedSize)
+	if err != nil {
+		return Matrix{}, err
 	}
 
 	CopySubMatrix(a, aPad, m, k)
 	CopySubMatrix(b, bPad, k, n)
 
-	outPad := Matrix{
-		rows: aPad.rows,
-		cols: bPad.cols,
-		data: make([]int, aPad.rows*bPad.cols),
-	}
-
 	strassenMultiply(aPad.asView(), bPad.asView(), outPad.asView())
 
-	out := Matrix{
+	out = Matrix{
 		rows: a.rows,
 		cols: b.cols,
 		data: make([]int, a.rows*b.cols),

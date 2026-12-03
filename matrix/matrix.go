@@ -32,15 +32,18 @@ func Zero(r, c int) (Matrix, error) {
 		return Matrix{}, fmt.Errorf("invalid dimensions: %dx%d", r, c)
 	}
 
-	mat := Matrix{rows: r, cols: c, data: make([]int, r*c)}
-	return mat, nil
+	return Matrix{
+		rows: r,
+		cols: c,
+		data: make([]int, r*c),
+	}, nil
 }
 
-func CopySubMatrix(src, dst Matrix, r, c int) {
-	for i := range r {
-		for j := range c {
-			dst.data[i*dst.cols+j] = src.data[i*src.cols+j]
-		}
+func CopySubMatrix(src, dst Matrix, rows, cols int) {
+	for r := range rows {
+		srcStart := r * src.cols
+		dstStart := r * dst.cols
+		copy(dst.data[dstStart:dstStart+cols], src.data[srcStart:srcStart+cols])
 	}
 }
 
